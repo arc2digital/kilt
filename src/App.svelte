@@ -20,7 +20,7 @@
   import { isImagePath } from './lib/services/image-path'
   import type { FileImageSides } from './lib/types'
   import { openFileWithDefaultApp } from './lib/tauri'
-  import { diagnosePush } from './lib/services/push-recovery'
+  import { diagnosePull, diagnosePush } from './lib/services/push-recovery'
   import { toastStore } from './lib/stores/toasts.svelte'
   import { DEFAULT_LAYOUT, loadPreferences, savePreferences, toRightSidebarTab, type DiffContextLines, type DiffStyle, type RightSidebarTab } from './lib/services/preferences'
   import { resolveWorkingTreeDiffSelection } from './lib/services/working-tree-diff'
@@ -447,27 +447,48 @@
       title: diagnosis.title,
       body: `${diagnosis.remedy} ${diagnosis.facts}.`,
       shortcut: `${modifier} + Click Push`,
+      shortcutLabel: 'Force push',
+      shortcutHint: 'on the Push button',
       durationMs: null,
     })
   }
 
   /**
-   * Explains a failed pull. Kilt pulls with `--ff-only`, so the only way it
-   * fails on divergence is a history rewrite, which is the same situation the
-   * push path diagnoses — one toast shape keeps both paths legible.
+   * Explains a failed `--ff-only` pull. Divergence means remote and local both
+   * moved; the remedy is rebase/merge onto the upstream. Force push is taught
+   * on the push-failure path, not here.
    */
-  function notifyPullFailure(repository: Repository, stderr: string) {
+  async function notifyPullFailure(repository: Repository, stderr: string): Promise<void> {
+    const modifier = primaryModifierLabel()
+    const status = await loadStatus(repository.id, repository.path)
+    const upstream = status.upstream
+    const separator = upstream?.indexOf('/') ?? -1
+    const remote = separator > 0 ? upstream!.slice(0, separator) : 'origin'
+    const branch = separator > 0 ? upstream!.slice(separator + 1) : status.branch ?? 'HEAD'
+    const probes = await probePushSafety(repository.id, repository.path, remote, branch)
+    const diagnosis = diagnosePull(
+      stderr,
+      probes,
+      `Hold ${modifier} and click Pull to rebase onto the upstream.`,
+    )
+
     toastStore.show({
       severity: 'error',
       repositoryId: repository.id,
-      title: 'Pull failed: local history was rewritten',
-      body: 'Kilt pulls fast-forward-only, which cannot reconcile a rewritten branch. Hold the modifier and click Push to replace the remote branch.',
-      shortcut: `${primaryModifierLabel()} + Click Push`,
+      title: diagnosis.title,
+      body: `${diagnosis.remedy} ${diagnosis.facts}.`,
+      shortcut: `${modifier} + Click Pull`,
+      shortcutLabel: 'Rebase pull',
+      shortcutHint: 'on the Pull button',
       durationMs: null,
     })
   }
 
-  async function runAction(action: ActionButtonCommand, forcePush = false) {
+  /**
+   * Toolbar actions. The second flag is action-specific: force-with-lease for
+   * Push, `--rebase` for Pull — both gated behind a modifier+click confirm.
+   */
+  async function runAction(action: ActionButtonCommand, modified = false) {
     console.log('[runAction]', action);
     const repository = repositoryStore.repositories.find((repo) => repo.id === repositoryStore.selectedId)
     if (!repository) return
@@ -480,9 +501,9 @@
       } else if (kind === 'pull') {
         // Let Git use the current branch's configured upstream instead of
         // assuming every repository tracks origin/main.
-        const result = await gitPull(repository.id, repository.path)
-        if (result.state === 'error') {
-          notifyPullFailure(repository, result.error.detail ?? result.error.message)
+        const result = await gitPull(repository.id, repository.path, undefined, undefined, modified)
+        if (result.state === 'error' && !modified) {
+          await notifyPullFailure(repository, result.error.detail ?? result.error.message)
         }
       } else if (kind === 'push') {
         const status = await loadStatus(repository.id, repository.path)
@@ -491,8 +512,8 @@
         const separator = upstream?.indexOf('/') ?? -1
         const remote = separator > 0 ? upstream!.slice(0, separator) : 'origin'
         const branch = separator > 0 ? upstream!.slice(separator + 1) : status.branch
-        const result = await gitPush(repository.id, repository.path, remote, branch, !upstream, forcePush)
-        if (result.state === 'error' && !forcePush) {
+        const result = await gitPush(repository.id, repository.path, remote, branch, !upstream, modified)
+        if (result.state === 'error' && !modified) {
           // A force push that still failed has nothing extra to teach the user,
           // so only the ordinary push explains the recovery.
           await notifyPushFailure(repository, remote, branch, result.error.detail ?? result.error.message)

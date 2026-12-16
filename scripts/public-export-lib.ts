@@ -1,6 +1,6 @@
 /**
  * Rules for the sanitized tree published to arc2digital/kilt.
- * No geoidesic history is pushed — only this filtered snapshot.
+ * Private history stays on geoidesic; only this filtered tree is committed publicly.
  */
 
 /** Top-level paths that must never appear on the public org repo. */

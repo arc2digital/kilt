@@ -594,9 +594,16 @@ describe('typed mutation services', () => {
   it('pull uses --ff-only and forwards remote/branch', async () => {
     gitPullMock.mockResolvedValue(gitSuccess({ command: 'pull' }))
     const result = await gitPullService('repo-1', '/tmp/repo-1', 'origin', 'main')
-    expect(gitPullMock).toHaveBeenCalledWith('/tmp/repo-1', 'origin', 'main', expect.any(String))
+    expect(gitPullMock).toHaveBeenCalledWith('/tmp/repo-1', 'origin', 'main', expect.any(String), false)
     expect(result.state).toBe('ok')
     expect(consoleStore.entries[0].record.args).toEqual(['pull', '--ff-only', 'origin', 'main'])
+  })
+
+  it('pull with rebase uses --rebase', async () => {
+    gitPullMock.mockResolvedValue(gitSuccess({ command: 'pull' }))
+    await gitPullService('repo-1', '/tmp/repo-1', 'origin', 'main', true)
+    expect(gitPullMock).toHaveBeenCalledWith('/tmp/repo-1', 'origin', 'main', expect.any(String), true)
+    expect(consoleStore.entries[0].record.args).toEqual(['pull', '--rebase', 'origin', 'main'])
   })
 
   it('push forwards remote, branch, upstream, and force options', async () => {

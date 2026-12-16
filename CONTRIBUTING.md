@@ -41,11 +41,12 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 ## Submitting changes
 
+Public contributions go to **[arc2digital/kilt](https://github.com/arc2digital/kilt)** — fork that repo and open a PR against `main`. Changelogs live in [GitHub Releases](https://github.com/arc2digital/kilt/releases); installers are sold on Polar (not Release assets).
+
 1. Fork the repository and create a topic branch.
 2. Keep changes focused; one logical change per pull request.
 3. Add or update tests for behavior changes (Rust unit tests in `src-tauri/`, frontend tests in `src/**/*.test.ts`).
-4. Update `plans/kilt-tauri-mvp.md` checkboxes when your change completes a planned item.
-5. Write clear commit messages describing the *why*, not just the *what*.
+4. Write clear commit messages describing the *why*, not just the *what*.
 
 ## Scope
 

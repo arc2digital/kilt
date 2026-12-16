@@ -35,7 +35,8 @@
     repository: Repository
     refreshKey?: number
     changesSplitRatio?: number
-    onaction: (action: ActionButtonCommand, forcePush?: boolean) => void
+    /** Second arg is action-specific: force-with-lease for push, rebase for pull. */
+    onaction: (action: ActionButtonCommand, modified?: boolean) => void
     onopenfile: (commitHash: string, filePath: string) => void
     onopenworkingtreefile?: (filePath: string, staged: boolean, untracked: boolean) => void
     selectedCommit?: Commit | null
@@ -114,6 +115,7 @@
   let switchBranchError = $state<string | null>(null)
   let createBranchModalOpen = $state(false)
   let forcePushModalOpen = $state(false)
+  let rebasePullModalOpen = $state(false)
   let fileContextMenu = $state<{ path: string; x: number; y: number } | null>(null)
   let selectedFilePaths = $state<string[]>([])
   let selectionAnchorPath = $state<string | null>(null)
@@ -257,9 +259,20 @@
     onaction('push', true)
   }
 
+  function startRebasePull(): void {
+    rebasePullModalOpen = false
+    const token = actionButtonStore.press(repository.id, 'pull')
+    if (token === null) return
+    onaction('pull', true)
+  }
+
   function handleActionClick(action: ActionCommand, event: MouseEvent): void {
-    if (action === 'push' && (event.metaKey || event.ctrlKey)) {
+    if ((event.metaKey || event.ctrlKey) && action === 'push') {
       forcePushModalOpen = true
+      return
+    }
+    if ((event.metaKey || event.ctrlKey) && action === 'pull') {
+      rebasePullModalOpen = true
       return
     }
     startAction(action)
@@ -521,6 +534,10 @@
       createBranchModalOpen = false
       return
     }
+    if (rebasePullModalOpen) {
+      rebasePullModalOpen = false
+      return
+    }
     forcePushModalOpen = false
   }
 
@@ -528,6 +545,7 @@
   function isOverlayOpen(): boolean {
     return (
       forcePushModalOpen ||
+      rebasePullModalOpen ||
       fileContextMenu !== null ||
       revertFilePaths.length > 0 ||
       stashModalOpen ||
@@ -941,6 +959,35 @@
         <footer class="branch-create-footer">
           <button type="button" class="branch-create-cancel" onclick={() => (forcePushModalOpen = false)}>Cancel</button>
           <button type="button" class="force-push-confirm" onclick={startForcePush}>Force push<span aria-hidden="true">→</span></button>
+        </footer>
+      </div>
+    </div>
+  {/if}
+
+  {#if rebasePullModalOpen}
+    <div class="modal-backdrop" role="presentation" onclick={(event) => {
+      if (event.target === event.currentTarget) rebasePullModalOpen = false
+    }}>
+      <div class="settings-modal branch-create-modal" role="alertdialog" aria-modal="true" aria-labelledby="rebase-pull-title" aria-describedby="rebase-pull-description" tabindex="-1">
+        <header class="branch-create-header">
+          <div class="branch-create-heading">
+            <span class="branch-create-mark" aria-hidden="true">↓</span>
+            <div>
+              <span class="branch-create-kicker">REBASE PULL</span>
+              <h2 id="rebase-pull-title">Rebase onto the upstream?</h2>
+              <p>Replays your local commits on top of the remote branch.</p>
+            </div>
+          </div>
+        </header>
+        <div class="force-push-body">
+          <div class="branch-switch-target">
+            <span class="branch-type" aria-hidden="true">⌥</span>
+            <span id="rebase-pull-description">Use this when Pull fails because the branch diverged. Conflicts pause the rebase so you can resolve them.</span>
+          </div>
+        </div>
+        <footer class="branch-create-footer">
+          <button type="button" class="branch-create-cancel" onclick={() => (rebasePullModalOpen = false)}>Cancel</button>
+          <button type="button" class="branch-create-confirm" onclick={startRebasePull}>Rebase pull<span aria-hidden="true">→</span></button>
         </footer>
       </div>
     </div>

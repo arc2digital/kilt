@@ -343,6 +343,37 @@ describe('RepositoryView changes panel', () => {
     expect(actionButtonStore.activeFor('repo-1')).toBeNull()
   })
 
+  it('opens an in-app confirmation for a Command/Ctrl-modified pull', async () => {
+    const onaction = vi.fn()
+    render(RepositoryView, {
+      props: { repository, onaction, onopenfile: vi.fn() },
+    })
+
+    const pullButton = await screen.findByRole('button', { name: /↓ Pull/ })
+    await fireEvent.click(pullButton, { metaKey: true })
+
+    expect(await screen.findByRole('alertdialog', { name: 'Rebase onto the upstream?' })).toBeInTheDocument()
+    expect(onaction).not.toHaveBeenCalled()
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Rebase pull' }))
+
+    expect(onaction).toHaveBeenCalledExactlyOnceWith('pull', true)
+  })
+
+  it('does not start a rebase pull when its confirmation is cancelled', async () => {
+    const onaction = vi.fn()
+    render(RepositoryView, {
+      props: { repository, onaction, onopenfile: vi.fn() },
+    })
+
+    const pullButton = await screen.findByRole('button', { name: /↓ Pull/ })
+    await fireEvent.click(pullButton, { ctrlKey: true })
+    await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(onaction).not.toHaveBeenCalled()
+    expect(actionButtonStore.activeFor('repo-1')).toBeNull()
+  })
+
   it('updates the Push badge when shared sync state changes', async () => {
     syncStore.setStatus({ ...cleanStatus, ahead: 0, behind: 0 })
     render(RepositoryView, {

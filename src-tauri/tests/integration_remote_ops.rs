@@ -115,6 +115,40 @@ fn pull_ff_only_fails_when_history_diverged() {
 }
 
 #[test]
+fn pull_rebase_integrates_diverged_history() {
+  let pair = setup_clone();
+
+  let second_dir = tempfile::tempdir().expect("temp dir");
+  let second_path = second_dir.path().join("second");
+  git_in(second_dir.path(), &["clone", &pair.remote.str_path(), second_path.to_string_lossy().as_ref()]);
+  git_in(&second_path, &["config", "user.name", "Kilt Test"]);
+  git_in(&second_path, &["config", "user.email", "kilt@example.invalid"]);
+  std::fs::write(second_path.join("remote-file.txt"), "remote\n").expect("write file");
+  git_in(&second_path, &["add", "."]);
+  git_in(&second_path, &["commit", "-m", "remote commit"]);
+  git_in(&second_path, &["push", "origin", "main"]);
+
+  pair.clone.write_file("local-file.txt", "local\n");
+  pair.clone.commit_all("local divergent commit");
+
+  let reg = registry();
+  run_str(&reg, &command_id("pullrb"), &pair.clone.str_path(), &["pull", "--rebase"])
+    .expect("rebase pull should succeed when histories diverge on different files");
+
+  let log = git_in(&pair.clone.path, &["log", "--oneline", "--all"]);
+  assert!(log.contains("remote commit"), "remote commit should be in history");
+  assert!(log.contains("local divergent commit"), "local commit should be replayed");
+  assert!(
+    pair.clone.path.join("remote-file.txt").exists(),
+    "remote file should be present after rebase"
+  );
+  assert!(
+    pair.clone.path.join("local-file.txt").exists(),
+    "local file should be present after rebase"
+  );
+}
+
+#[test]
 fn push_publishes_local_commit_to_remote() {
   let pair = setup_clone();
 

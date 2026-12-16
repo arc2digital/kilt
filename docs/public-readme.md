@@ -10,6 +10,14 @@ Built with Tauri 2 for macOS, Windows, and Linux. CI produces installers for all
 
 The AI coding harness used to build Kilt is a separate product and is **not** included in this repository.
 
+## Contribute
+
+Open pull requests against this repository’s `main` branch ([arc2digital/kilt](https://github.com/arc2digital/kilt)). Normal Git history is kept here so collaborators can fork and PR without fighting force-pushed snapshots.
+
+Occasional `Release vX.Y.Z` commits are publishes from the private development tree (filtered source). Prefer topic branches and squash-merge **per PR** when contributing.
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and conventions.
+
 ## Build from source
 
 Requirements: [Bun](https://bun.sh), a Rust toolchain (`rustup`), and system Git.
@@ -19,8 +27,6 @@ bun install
 bun run desktop:dev    # development
 bun run desktop:build  # production bundle for the host OS
 ```
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and conventions.
 
 ## Keyboard shortcuts
 
@@ -33,12 +39,17 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for checks and conventions.
 | `⌘/Ctrl` + `R` | Refresh the current view |
 | `⌘/Ctrl` + `+` / `-` / `0` | Increase / decrease / reset UI scale |
 | `⌘/Ctrl` + click **Push** | Force-push with lease (confirmation dialog) |
+| `⌘/Ctrl` + click **Pull** | Pull with rebase (confirmation dialog) |
 | `↑` in the commit message field | Fill from the latest commit message |
 
 List and sidebar navigation also use arrow keys, Home, and End. Shortcuts are fixed today; remapping is tracked separately.
 
-## Releases
+## Releases vs Polar
 
-Version tags (`vX.Y.Z`) mark sanitized source snapshots. Day-to-day development happens in a private repository. Each public cut **force-pushes** an orphan snapshot onto `main`, so this repo’s Git history is intentionally short (current tree + tags), not a full development log.
+| Where | What |
+| --- | --- |
+| **[Releases](https://github.com/arc2digital/kilt/releases)** | Changelog for each `vX.Y.Z` (what’s new, with issue links). **No** `.dmg` / `.exe` / AppImage attachments. |
+| **[Polar](https://buy.polar.sh/polar_cl_wDx6Au1QIcoSOw9xnW7ZySJCFd5QsjQ0ObPZX1zlNq9)** | Paid pre-built installers for macOS, Windows, and Linux. |
+| **Tags `vX.Y.Z`** | Exact source pin for that release. |
 
-Once there are collaborators on the public project, we plan to open normal Git history here instead of orphan snapshots.
+Day-to-day development of private tooling happens elsewhere; this public tree is the contribution and changelog surface.
