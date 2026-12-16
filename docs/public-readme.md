@@ -4,7 +4,7 @@ Kilt is a desktop-first, open-source Git client built with Tauri 2, Svelte 5, Ty
 
 Built with Tauri 2 for macOS, Windows, and Linux. CI produces installers for all three; day-to-day testing is on macOS.
 
-**Source** lives here under [CC0 1.0](./LICENSE). Clone and build it yourself.
+**Source** lives here under the [MIT License](./LICENSE). Clone and build it yourself.
 
 **Pre-built installers** (macOS / Windows / Linux) are a once-off convenience purchase via [Polar](https://buy.polar.sh/polar_cl_wDx6Au1QIcoSOw9xnW7ZySJCFd5QsjQ0ObPZX1zlNq9) — see [arc2.co.uk/products/kilt](https://arc2.co.uk/products/kilt/). Installers are **not** attached to GitHub Releases.
 

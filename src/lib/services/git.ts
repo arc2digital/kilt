@@ -605,18 +605,21 @@ export function fetch(
 }
 
 /**
- * Pulls a remote branch into the current branch. Uses `--ff-only` to keep
- * mutation predictable; merge conflicts surface as command failures.
+ * Pulls a remote branch into the current branch. Default is `--ff-only` to keep
+ * mutation predictable. `rebase` uses `--rebase` so a diverged branch can be
+ * reconciled without inventing a merge commit (modifier+Pull).
  */
 export function pull(
   repositoryId: RepositoryId,
   repositoryPath: string,
   remote?: string,
   branch?: string,
+  rebase = false,
 ): Promise<OperationResult<string>> {
-  const args = ['pull', '--ff-only', ...(remote ? [remote] : []), ...(branch ? [branch] : [])]
+  const strategy = rebase ? '--rebase' : '--ff-only'
+  const args = ['pull', strategy, ...(remote ? [remote] : []), ...(branch ? [branch] : [])]
   return runMutation('pull', repositoryId, repositoryPath, args, (id) =>
-    gitPull(repositoryPath, remote ?? null, branch ?? null, id),
+    gitPull(repositoryPath, remote ?? null, branch ?? null, id, rebase),
   )
 }
 

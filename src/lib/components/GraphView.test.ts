@@ -21,11 +21,14 @@ describe('GraphView', () => {
     const { container } = render(GraphView, { props: { commits: [commit], graphRatio: 22 } })
     const graph = container.querySelector<HTMLElement>('.commit-graph')!
     const canvas = container.querySelector<HTMLElement>('.commit-graph-canvas')!
+    const svg = container.querySelector<SVGSVGElement>('.commit-graph-canvas svg')!
 
     expect(graph.style.getPropertyValue('--graph-ratio')).toBe('22fr')
     expect(graph.style.getPropertyValue('--commit-ratio')).toBe('78fr')
     expect(graph.style.gridTemplateColumns).toBe('')
     expect(canvas.style.width).toBe('')
+    // Left-anchored so a narrow lane column clips right lanes, not left.
+    expect(svg.getAttribute('preserveAspectRatio')).toBe('xMinYMid meet')
   })
 
   it('drags the lane column below the old 15% floor and paints that width immediately', async () => {

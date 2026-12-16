@@ -27,8 +27,12 @@ export type Toast = {
   body?: string
   /** Repository the toast concerns, for context and future filtering. */
   repositoryId?: RepositoryId
-  /** Optional keyboard hint rendered as <kbd>, e.g. `⌘ Click Push`. */
+  /** Optional keyboard hint rendered as <kbd>, e.g. `⌘ + Click Push`. */
   shortcut?: string
+  /** Short name for the shortcut action, e.g. `Force push` or `Rebase pull`. */
+  shortcutLabel?: string
+  /** Where to use the shortcut, e.g. `on the Push button`. */
+  shortcutHint?: string
   /** Optional recovery affordance rendered as a real button. */
   action?: ToastAction
   /** Milliseconds before auto-dismiss; `null` keeps the toast until closed. */

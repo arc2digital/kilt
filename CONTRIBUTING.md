@@ -54,4 +54,4 @@ The MVP intentionally excludes cloning, GitHub authentication, pull requests/iss
 
 ## License
 
-By contributing, you agree that your contributions are dedicated to the public domain under [CC0 1.0](./LICENSE), matching the project license.
+By contributing, you agree that your contributions are licensed under the [MIT License](./LICENSE), matching the project license.

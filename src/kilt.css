@@ -3853,10 +3853,20 @@ button.branch-row:hover:not(:disabled) {
   min-width: 0;
   min-height: 0;
   margin-top: 12px;
-  overflow: auto;
+  /* Vertical scroll only. Horizontal scroll of this shared track hid the
+     leftmost lanes when the panel was narrower than the drawing + list. */
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .commit-graph-canvas { width: 100%; min-width: 0; overflow: hidden; padding-left: 2px; }
-.commit-graph-canvas svg { display: block; margin-top: var(--graph-lane-top-offset); overflow: visible; }
+/* Keep the drawing at lane pixel size and clip the right edge. The reset's
+   `svg { max-width: 100% }` would shrink the whole graph instead. */
+.commit-graph-canvas svg {
+  display: block;
+  max-width: none;
+  margin-top: var(--graph-lane-top-offset);
+  overflow: visible;
+}
 .commit-graph-edge { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .commit-graph-node { stroke: #171a21; stroke-width: 2; }
 .commit-graph-node.merge-node { stroke: #f0f2f7; stroke-width: 1.5; }
@@ -3913,12 +3923,21 @@ button.branch-row:hover:not(:disabled) {
 .graph-badge.branch-source { border-color: #8da2c044; background: #8da2c01a; color: #b8c8e0; }
 .graph-badge.tag { border-color: #d88bff33; background: #d88bff1a; color: #d88bff; }
 .graph-badge.hash { border-color: #c6f36b26; background: #c6f36b14; color: #c6f36b; }
-.graph-panel .resizer.vertical { align-self: stretch; min-height: 320px; }
 .graph-panel { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 14px 10px; }
 .graph-panel .graph-heading { flex: 0 0 auto; margin: 0; }
 .graph-panel .graph-heading h2 { margin: 0; font-size: 13px; }
 .graph-panel > .commit-graph { flex: 1 1 0; min-width: 0; min-height: 0; margin-top: 0; }
-.graph-panel > .commit-graph .vertical-resizer { align-self: stretch; }
+/* Full-height lane/list split with a standing rule (same ink as other panel seams).
+   Parent `align-items: start` would otherwise collapse the empty handle. */
+.commit-graph > .resizer.vertical {
+  align-self: stretch;
+  background:
+    linear-gradient(#292d38, #292d38) center / 1px 100% no-repeat;
+}
+.commit-graph > .resizer.vertical:hover,
+.commit-graph > .resizer.vertical.dragging {
+  background: #c6f36b44;
+}
 
 /* Stashes list (right sidebar). Rows are non-interactive containers so the
    restore/delete buttons inside them carry the accessible names. */

@@ -181,7 +181,14 @@
   style:--commit-ratio="{100 - graphRatio}fr"
 >
   <div class="commit-graph-canvas" style:height="{graphHeight}px" aria-label="Branch and merge lanes">
-    <svg width={graphWidth} height={graphHeight} viewBox={`0 0 ${graphWidth} ${graphHeight}`} role="img" aria-label="Commit parent graph">
+    <svg
+      width={graphWidth}
+      height={graphHeight}
+      viewBox={`0 0 ${graphWidth} ${graphHeight}`}
+      preserveAspectRatio="xMinYMid meet"
+      role="img"
+      aria-label="Commit parent graph"
+    >
       {#each graph.edges as edge (`${edge.child.commit.hash}:${edge.parent.commit.hash}`)}
         <path class="commit-graph-edge" class:merge-edge={edge.child.commit.parents.length > 1} stroke={colors[edge.colorLane]} d={edgePath(edge)} />
       {/each}

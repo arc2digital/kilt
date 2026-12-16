@@ -1364,8 +1364,9 @@ async fn git_fetch(
 }
 
 /// Typed `git pull` command: fetches and integrates a remote branch into the
-/// current branch using a fast-forward-only strategy to keep mutations
-/// predictable; users can resolve merge commits themselves in a later phase.
+/// current branch. Default is `--ff-only` so ordinary pulls stay predictable;
+/// `rebase` switches to `--rebase` for the modifier+Pull recovery path when
+/// histories have diverged.
 #[tauri::command]
 async fn git_pull(
   app: AppHandle,
@@ -1374,8 +1375,13 @@ async fn git_pull(
   repository_path: String,
   remote: Option<String>,
   branch: Option<String>,
+  rebase: bool,
 ) -> Result<GitResult, KiltError> {
-  let mut args: Vec<String> = vec!["pull".to_string(), "--ff-only".to_string()];
+  let mut args: Vec<String> = if rebase {
+    vec!["pull".to_string(), "--rebase".to_string()]
+  } else {
+    vec!["pull".to_string(), "--ff-only".to_string()]
+  };
   if let Some(name) = remote {
     validate_remote_name(&name)?;
     args.push(name);
