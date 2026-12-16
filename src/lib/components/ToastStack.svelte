@@ -37,9 +37,9 @@
           {/if}
           {#if toast.shortcut}
             <p class="kilt-toast-shortcut">
-              <span class="kilt-toast-shortcut-label">{toast.shortcutLabel ?? 'Force push'}</span>
+              <span class="kilt-toast-shortcut-label">Force push</span>
               <kbd class="kilt-toast-kbd">{toast.shortcut}</kbd>
-              <span class="kilt-toast-shortcut-hint">{toast.shortcutHint ?? 'on the Push button'}</span>
+              <span class="kilt-toast-shortcut-hint">on the Push button</span>
             </p>
           {/if}
           {#if toast.action}

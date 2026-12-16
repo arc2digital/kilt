@@ -108,9 +108,8 @@ export function gitPull(
   remote: string | null,
   branch: string | null,
   commandId: string,
-  rebase = false,
 ) {
-  return invoke<GitResult>('git_pull', { repositoryPath, remote, branch, commandId, rebase })
+  return invoke<GitResult>('git_pull', { repositoryPath, remote, branch, commandId })
 }
 
 export function gitPush(

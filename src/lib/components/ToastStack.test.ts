@@ -41,34 +41,12 @@ describe('ToastStack', () => {
 
   it('shows the force-push shortcut when the toast carries one', async () => {
     render(ToastStack)
-    toastStore.show({
-      severity: 'error',
-      title: 'Push rejected',
-      shortcut: '⌘ + Click Push',
-      shortcutLabel: 'Force push',
-      shortcutHint: 'on the Push button',
-    })
+    toastStore.show({ severity: 'error', title: 'Push rejected', shortcut: '⌘ + Click Push' })
     await tick()
 
     expect(screen.getByText('⌘ + Click Push')).toBeInTheDocument()
     expect(screen.getByText('Force push')).toBeInTheDocument()
     expect(screen.getByText('on the Push button')).toBeInTheDocument()
-  })
-
-  it('shows a rebase-pull shortcut with its own label', async () => {
-    render(ToastStack)
-    toastStore.show({
-      severity: 'error',
-      title: 'Pull failed: branches diverged',
-      shortcut: '⌘ + Click Pull',
-      shortcutLabel: 'Rebase pull',
-      shortcutHint: 'on the Pull button',
-    })
-    await tick()
-
-    expect(screen.getByText('⌘ + Click Pull')).toBeInTheDocument()
-    expect(screen.getByText('Rebase pull')).toBeInTheDocument()
-    expect(screen.getByText('on the Pull button')).toBeInTheDocument()
   })
 
   it('omits the shortcut row when no shortcut is supplied', async () => {

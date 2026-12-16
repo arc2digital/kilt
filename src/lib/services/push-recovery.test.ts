@@ -10,13 +10,10 @@ import { describe, expect, it } from 'vitest'
 import {
   assessForcePushSafety,
   classifyPushFailure,
-  diagnosePull,
   diagnosePush,
   factsFor,
   remedyFor,
-  remedyForPull,
   titleFor,
-  titleForPull,
   type PushProbeResults,
 } from './push-recovery'
 
@@ -202,53 +199,5 @@ describe('titleFor', () => {
     expect(titleFor('unreachable', 'review')).toMatch(/could not reach/)
     expect(titleFor('rejected', 'review')).toMatch(/rejected by the remote/)
     expect(titleFor('behind', 'review')).toMatch(/remote is ahead/)
-  })
-})
-
-const FF_ONLY_STDERR = 'fatal: Not possible to fast-forward, aborting.'
-
-describe('remedyForPull', () => {
-  it('never advertises force push', () => {
-    for (const kind of ['diverged', 'behind', 'rejected', 'unreachable', 'unknown'] as const) {
-      expect(remedyForPull(kind, 'Hold ⌘ and click Pull to rebase.')).not.toMatch(/force push|Force push/i)
-    }
-  })
-
-  it('directs divergence at the rebase-pull shortcut', () => {
-    expect(remedyForPull('diverged', 'Hold ⌘ and click Pull to rebase onto the upstream.')).toContain(
-      'Hold ⌘ and click Pull to rebase onto the upstream.',
-    )
-  })
-})
-
-describe('titleForPull', () => {
-  it('names divergence without claiming a rewrite', () => {
-    expect(titleForPull('diverged')).toBe('Pull failed: branches diverged')
-    expect(titleForPull('diverged')).not.toMatch(/rewritten/)
-  })
-})
-
-describe('diagnosePull', () => {
-  it('explains ff-only divergence with rebase, not force push', () => {
-    const diagnosis = diagnosePull(
-      FF_ONLY_STDERR,
-      REMOTE_HAS_WORK,
-      'Hold ⌘ and click Pull to rebase onto the upstream.',
-    )
-
-    expect(diagnosis.kind).toBe('diverged')
-    expect(diagnosis.title).toBe('Pull failed: branches diverged')
-    expect(diagnosis.remedy).toContain('Hold ⌘ and click Pull to rebase')
-    expect(diagnosis.remedy).not.toMatch(/force push/i)
-    expect(diagnosis.facts).toContain('3 commits only on the remote')
-  })
-
-  it('keeps connectivity failures out of the rebase path', () => {
-    const diagnosis = diagnosePull('fatal: Permission denied (publickey).', NONE, 'Hold ⌘ and click Pull.')
-
-    expect(diagnosis.kind).toBe('unreachable')
-    expect(diagnosis.title).toMatch(/could not reach/)
-    expect(diagnosis.remedy).toMatch(/credentials/)
-    expect(diagnosis.remedy).not.toContain('Hold ⌘')
   })
 })

@@ -1,16 +1,11 @@
 /**
- * Push/pull failure diagnosis and force-push safety analysis.
+ * Push-failure diagnosis and force-push safety analysis.
  *
- * A rejected push or `--ff-only` pull is almost always one of a small number of
- * shapes, and the right recovery differs per shape. This module turns the raw
- * Git failure plus a few read-only probes into an actionable verdict, so the UI
- * can say *what* happened — and, for push only, *whether* replacing the remote
- * branch would destroy work — instead of leaving the user to decode
- * `! [rejected] … (non-fast-forward)` or `Not possible to fast-forward`.
- *
- * Pull diagnosis never advertises force push: clicking Pull means integrate
- * the remote via rebase (modifier+Pull). Force push is taught on the
- * push-failure path.
+ * A rejected push is almost always one of a small number of shapes, and the
+ * right recovery differs per shape. This module turns the raw Git failure plus
+ * a few read-only probes into an actionable verdict, so the UI can say *what*
+ * happened and *whether* replacing the remote branch would destroy work —
+ * instead of leaving the user to decode `! [rejected] … (non-fast-forward)`.
  *
  * The safety verdict is deliberately conservative and evidence-based. It never
  * claims a force push is safe on thin evidence, because a wrong "safe" costs
@@ -158,47 +153,5 @@ export function diagnosePush(
     title: titleFor(kind, safety),
     facts: factsFor(probes),
     remedy: remedyFor(kind, safety, forcePushHint),
-  }
-}
-
-/**
- * Title for a failed pull. Pull integrates the remote into local history, so
- * divergence is "branches diverged", not "rewrite the remote".
- */
-export function titleForPull(kind: PushFailureKind): string {
-  if (kind === 'unreachable') return 'Pull could not reach the remote'
-  if (kind === 'rejected') return 'Pull rejected by the remote'
-  if (kind === 'behind') return 'Pull failed: remote is ahead'
-  return 'Pull failed: branches diverged'
-}
-
-/**
- * Next step after a failed pull. Never advertises force push — that belongs on
- * the push-failure path. Default Pull is `--ff-only`, so divergence means
- * rebase onto the upstream via modifier+Pull.
- */
-export function remedyForPull(kind: PushFailureKind, rebaseHint: string): string {
-  if (kind === 'unreachable') return 'Check the remote URL and your credentials, then pull again.'
-  if (kind === 'rejected') return 'The remote refused the update. Read the server message in the console before retrying.'
-  return `Kilt pulls fast-forward-only, which cannot reconcile diverged branches. ${rebaseHint}`
-}
-
-/**
- * Diagnosis for a failed `--ff-only` pull. Same probes as push, different
- * remedy: integrate remote work rather than replace the remote branch.
- */
-export function diagnosePull(
-  stderr: string,
-  probes: PushProbeResults,
-  rebaseHint: string,
-): PushDiagnosis {
-  const kind = classifyPushFailure(stderr)
-  const safety = assessForcePushSafety(probes)
-  return {
-    kind,
-    safety,
-    title: titleForPull(kind),
-    facts: factsFor(probes),
-    remedy: remedyForPull(kind, rebaseHint),
   }
 }
