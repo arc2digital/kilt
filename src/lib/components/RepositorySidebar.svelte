@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import type { Repository, RepositoryGroup } from '../types'
   import { createItemKeydownHandler } from '../keyboard'
   import { searchRepository } from '../services/git'
@@ -85,7 +86,49 @@
   // trash button, and WKWebView can leave :hover stuck so the control stays lit.
   let hoveredRepoId = $state<string | null>(null)
   let litRemoveId = $state<string | null>(null)
-  const ungroupedRepositories = $derived(repositories.filter((repo) => repo.group === null))
+  let repositoryNameSearchOpen = $state(false)
+  let repositoryNameQuery = $state('')
+  let repositoryNameSearchInput = $state<HTMLInputElement | undefined>()
+  const repositoryNameFilter = $derived(
+    repositoryNameSearchOpen ? repositoryNameQuery.trim().toLowerCase() : '',
+  )
+  const filteringRepositoryNames = $derived(repositoryNameFilter.length > 0)
+
+  function matchesRepositoryName(repository: Repository): boolean {
+    return !filteringRepositoryNames || repository.name.toLowerCase().includes(repositoryNameFilter)
+  }
+
+  const visibleRepositories = $derived(repositories.filter(matchesRepositoryName))
+  const ungroupedRepositories = $derived(
+    visibleRepositories.filter((repo) => repo.group === null),
+  )
+  const visibleGroups = $derived(
+    filteringRepositoryNames
+      ? groups.filter((group) => visibleRepositories.some((repo) => repo.group === group.id))
+      : groups,
+  )
+  const noRepositoryNameMatches = $derived(
+    filteringRepositoryNames && visibleRepositories.length === 0,
+  )
+
+  async function toggleRepositoryNameSearch(): Promise<void> {
+    repositoryNameSearchOpen = !repositoryNameSearchOpen
+    if (!repositoryNameSearchOpen) {
+      repositoryNameQuery = ''
+      return
+    }
+    await tick()
+    repositoryNameSearchInput?.focus()
+  }
+
+  function closeRepositoryNameSearch(): void {
+    repositoryNameSearchOpen = false
+    repositoryNameQuery = ''
+  }
+
+  function groupIsExpanded(groupId: string): boolean {
+    return filteringRepositoryNames || !collapsedGroupSet.has(groupId)
+  }
 
   function onRepoRowPointerEnter(repositoryId: string): void {
     hoveredRepoId = repositoryId
@@ -481,19 +524,57 @@
       aria-labelledby="left-tab-repositories"
       bind:this={repoListEl}
     >
-      <div class="section-heading">
-        <span class="eyebrow">REPOSITORIES</span>
-        <div class="section-heading-actions">
-          <button aria-label="Add group" disabled={addingGroup} onclick={() => (addingGroup = true)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <circle cx="9" cy="8" r="3" />
-              <path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5" />
-              <circle cx="17" cy="9.5" r="2.2" />
-              <path d="M16 14.6c2.3.2 3.9 1.5 4.4 3.9" />
-            </svg>
-          </button>
-          <button aria-label="Add repository" disabled={addingRepo} onclick={() => void startAddRepository()}>＋</button>
+      <div class="section-heading repository-list-heading" class:search-open={repositoryNameSearchOpen}>
+        <div class="repository-list-heading-row">
+          <span class="eyebrow">REPOSITORIES</span>
+          <div class="section-heading-actions">
+            <button
+              type="button"
+              class="repository-name-search-toggle"
+              class:active={repositoryNameSearchOpen}
+              aria-label="Search repositories by name"
+              title="Search repositories by name"
+              aria-expanded={repositoryNameSearchOpen}
+              aria-controls="repository-name-search"
+              onclick={() => void toggleRepositoryNameSearch()}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="10.8" cy="10.8" r="6.3" />
+                <path d="m15.4 15.4 4.1 4.1" />
+              </svg>
+            </button>
+            <button aria-label="Add group" disabled={addingGroup} onclick={() => (addingGroup = true)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="9" cy="8" r="3" />
+                <path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5" />
+                <circle cx="17" cy="9.5" r="2.2" />
+                <path d="M16 14.6c2.3.2 3.9 1.5 4.4 3.9" />
+              </svg>
+            </button>
+            <button aria-label="Add repository" disabled={addingRepo} onclick={() => void startAddRepository()}>＋</button>
+          </div>
         </div>
+        {#if repositoryNameSearchOpen}
+          <input
+            id="repository-name-search"
+            class="sidebar-search-input repository-name-search-input"
+            type="search"
+            placeholder="Find repositories by name"
+            aria-label="Find repositories by name"
+            bind:this={repositoryNameSearchInput}
+            bind:value={repositoryNameQuery}
+            onkeydown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                // The console toggles on every window-level Escape. Keep this
+                // keypress inside the search field so closing it leaves the
+                // console as it was.
+                event.stopPropagation()
+                closeRepositoryNameSearch()
+              }
+            }}
+          />
+        {/if}
       </div>
       {#if !repositoryStore.gitAvailable}
         <div class="repo-group" role="alert">
@@ -531,7 +612,11 @@
           {/each}
         </div>
       {/if}
-      {#each groups as group (group.id)}
+      {#if noRepositoryNameMatches}
+        <p class="sidebar-note repository-name-search-empty" role="status">No repositories match "{repositoryNameQuery.trim()}".</p>
+      {/if}
+      {#each visibleGroups as group (group.id)}
+        {@const groupRepositories = visibleRepositories.filter((repo) => repo.group === group.id)}
         <section
           class="repo-group"
           data-group-id={group.id}
@@ -540,10 +625,10 @@
           ondrop={(event) => { event.preventDefault(); console.log('[kilt-dnd] group drop event', { groupId: group.id, groupName: group.name, target: event.target }); moveDraggedRepository(group.id) }}
         >
           <h2>
-            <button class="group-toggle" aria-expanded={!collapsedGroupSet.has(group.id)} onclick={() => toggleGroup(group.id)}>
-              <Chevron class="group-chevron" collapsed={collapsedGroupSet.has(group.id)} />
+            <button class="group-toggle" aria-expanded={groupIsExpanded(group.id)} onclick={() => toggleGroup(group.id)}>
+              <Chevron class="group-chevron" collapsed={!groupIsExpanded(group.id)} />
               <span>{group.name}</span>
-              <small>{repositories.filter((repo) => repo.group === group.id).length}</small>
+              <small>{groupRepositories.length}</small>
             </button>
             <button
               class="group-remove"
@@ -551,8 +636,8 @@
               onclick={() => void repositoryStore.removeGroup(group.id)}
             >×</button>
           </h2>
-          {#if !collapsedGroupSet.has(group.id)}
-          {#each repositories.filter((repo) => repo.group === group.id) as repository (repository.id)}
+          {#if groupIsExpanded(group.id)}
+          {#each groupRepositories as repository (repository.id)}
             {#if renamingId === repository.id}
               <!-- svelte-ignore a11y_autofocus -->
               <input
@@ -618,6 +703,7 @@
           {/if}
         </section>
       {/each}
+      {#if !filteringRepositoryNames || ungroupedRepositories.length > 0}
       <section
           class="repo-group"
           data-group-id="ungrouped"
@@ -625,8 +711,8 @@
           ondragover={(event) => updateDropTarget(event, 'ungrouped')}
           ondrop={(event) => { event.preventDefault(); console.log('[kilt-dnd] ungrouped drop event', { target: event.target }); moveDraggedRepository(null) }}
         >
-          <h2><button class="group-toggle" aria-expanded={!collapsedGroupSet.has('ungrouped')} onclick={() => toggleGroup('ungrouped')}><Chevron class="group-chevron" collapsed={collapsedGroupSet.has('ungrouped')} /><span>Repositories</span><small>{ungroupedRepositories.length}</small></button></h2>
-          {#if !collapsedGroupSet.has('ungrouped')}
+          <h2><button class="group-toggle" aria-expanded={groupIsExpanded('ungrouped')} onclick={() => toggleGroup('ungrouped')}><Chevron class="group-chevron" collapsed={!groupIsExpanded('ungrouped')} /><span>Repositories</span><small>{ungroupedRepositories.length}</small></button></h2>
+          {#if groupIsExpanded('ungrouped')}
           {#each ungroupedRepositories as repository (repository.id)}
             {#if renamingId === repository.id}
               <!-- svelte-ignore a11y_autofocus -->
@@ -692,6 +778,7 @@
           {/each}
           {/if}
       </section>
+      {/if}
       {#if addingGroup}
         <!-- svelte-ignore a11y_autofocus -->
         <form class="group-create-form" onsubmit={(event) => { event.preventDefault(); void commitNewGroup() }}>

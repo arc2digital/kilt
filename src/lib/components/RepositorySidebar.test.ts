@@ -170,6 +170,86 @@ describe('RepositorySidebar', () => {
     expect(error).not.toHaveTextContent('Unable to open file')
   })
 
+  it('toggles a repository name search field from the repositories header', async () => {
+    const user = userEvent.setup()
+    render(RepositorySidebar, { props: makeProps() })
+
+    const toggle = screen.getByRole('button', { name: 'Search repositories by name' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('searchbox', { name: 'Find repositories by name' })).not.toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const field = screen.getByRole('searchbox', { name: 'Find repositories by name' })
+    expect(field).toBeInTheDocument()
+    expect(field).toHaveFocus()
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('searchbox', { name: 'Find repositories by name' })).not.toBeInTheDocument()
+  })
+
+  it('filters repositories by name across groups and restores them when the search closes', async () => {
+    const user = userEvent.setup()
+    const groupId = await repositoryStore.createGroup('Work')
+    await repositoryStore.add({ id: 'repo-1', path: '/tmp/alpha', name: 'Alpha Service', group: groupId, host: null })
+    await repositoryStore.add({ id: 'repo-2', path: '/tmp/beta', name: 'Beta', group: groupId, host: null })
+    await repositoryStore.add({ id: 'repo-3', path: '/tmp/gamma', name: 'gamma-alpha', group: null, host: null })
+    await repositoryStore.add({ id: 'repo-4', path: '/tmp/delta', name: 'Delta', group: null, host: null })
+    render(RepositorySidebar, { props: makeProps() })
+
+    await user.click(screen.getByRole('button', { name: 'Search repositories by name' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Find repositories by name' }), 'ALPHA')
+
+    expect(screen.getByRole('button', { name: /Alpha Service.*\/tmp\/alpha/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /gamma-alpha.*\/tmp\/gamma/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Beta.*\/tmp\/beta/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Delta.*\/tmp\/delta/ })).not.toBeInTheDocument()
+
+    const work = screen.getByRole('region', { name: 'Work repositories' })
+    expect(within(within(work).getByRole('heading')).getByText('1')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Search repositories by name' }))
+    expect(screen.getByRole('button', { name: /Beta.*\/tmp\/beta/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Delta.*\/tmp\/delta/ })).toBeInTheDocument()
+  })
+
+  it('shows matching repositories inside collapsed groups and hides groups with no matches', async () => {
+    const user = userEvent.setup()
+    const workId = await repositoryStore.createGroup('Work')
+    const personalId = await repositoryStore.createGroup('Personal')
+    await repositoryStore.add({ id: 'repo-1', path: '/tmp/alpha', name: 'alpha', group: workId, host: null })
+    await repositoryStore.add({ id: 'repo-2', path: '/tmp/beta', name: 'beta', group: personalId, host: null })
+    render(RepositorySidebar, {
+      props: { ...makeProps(), collapsedGroupIds: [workId, personalId] },
+    })
+
+    expect(screen.queryByRole('button', { name: /alpha.*\/tmp\/alpha/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Search repositories by name' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Find repositories by name' }), 'alpha')
+
+    expect(screen.getByRole('button', { name: /alpha.*\/tmp\/alpha/ })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Personal repositories' })).not.toBeInTheDocument()
+  })
+
+  it('reports when no repository name matches and closes the search with Escape', async () => {
+    const user = userEvent.setup()
+    await repositoryStore.add({ id: 'repo-1', path: '/tmp/alpha', name: 'alpha', group: null, host: null })
+    render(RepositorySidebar, { props: makeProps() })
+
+    await user.click(screen.getByRole('button', { name: 'Search repositories by name' }))
+    const field = screen.getByRole('searchbox', { name: 'Find repositories by name' })
+    await user.type(field, 'missing')
+
+    expect(screen.getByText('No repositories match "missing".')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /alpha.*\/tmp\/alpha/ })).not.toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('searchbox', { name: 'Find repositories by name' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /alpha.*\/tmp\/alpha/ })).toBeInTheDocument()
+  })
+
   it('renders registered repositories with name and path', async () => {
     const groupId = await repositoryStore.createGroup('Work')
     await repositoryStore.add({ id: 'repo-1', path: '/tmp/alpha', name: 'alpha', group: groupId, host: null })

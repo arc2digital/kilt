@@ -1332,8 +1332,10 @@ describe('DetailsSidebar stashes', () => {
     expect(screen.getByRole('menuitem', { name: 'Revert commit' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Amend commit message…' })).toBeInTheDocument()
     expect(screen.getByText(/Reset .* to this commit/)).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Copy Commit Hash' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Checkout commit' })).toHaveTextContent('⇥')
     expect(screen.getByRole('menuitem', { name: 'Revert commit' })).toHaveTextContent('↺')
+    expect(screen.getByRole('menuitem', { name: 'Copy Commit Hash' })).toHaveTextContent('⧉')
 
     await user.click(screen.getByRole('menuitem', { name: 'Checkout commit' }))
     await waitFor(() => expect(checkout).toHaveBeenCalledWith(repository.id, repository.path, '0123456789abcdef0123456789abcdef01234567'))
@@ -1367,6 +1369,16 @@ describe('DetailsSidebar stashes', () => {
       'reset', repository.id, repository.path,
       ['reset', '--mixed', '0123456789abcdef0123456789abcdef01234567'],
     ))
+
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    await fireEvent.contextMenu(row)
+    await user.click(await screen.findByRole('menuitem', { name: 'Copy Commit Hash' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('0123456789abcdef0123456789abcdef01234567'))
+    expect(screen.queryByRole('menu', { name: /Actions for commit 0123456/ })).not.toBeInTheDocument()
   })
 
   it('amends a graph commit message after the history warning', async () => {
@@ -2110,6 +2122,7 @@ describe('DetailsSidebar refresh shortcut', () => {
     })
     vi.mocked(loadStashes).mockReset().mockResolvedValue([])
     vi.mocked(loadGraph).mockReset().mockResolvedValue([])
+    vi.mocked(fetchRemote).mockReset().mockResolvedValue({ state: 'ok', data: '', record: commandRecord })
   })
 
   it('refreshes Details with Cmd/Ctrl+R the same way the refresh button does', async () => {
@@ -2125,13 +2138,51 @@ describe('DetailsSidebar refresh shortcut', () => {
     await waitFor(() => expect(loadStatus).toHaveBeenCalledTimes(callsAfterLoad + 2))
   })
 
-  it('refreshes Branches with Cmd/Ctrl+R', async () => {
-    render(DetailsSidebar, { props: { repository, activeTab: 'Branches' } })
+  it('prunes remote-tracking refs with Cmd/Ctrl+R on Branches, matching the refresh button', async () => {
+    // Shortcut used to assert loadBranches only, so a missing fetch --prune
+    // (stale remotes) could slip through. Parity with the button means the
+    // same prune path.
+    render(DetailsSidebar, { props: { repository, activeTab: 'Branches' as const } })
     await waitForRefreshReady('Refresh branches')
-    const callsAfterLoad = vi.mocked(loadBranches).mock.calls.length
+    const fetchCallsBefore = vi.mocked(fetchRemote).mock.calls.length
+    const branchCallsBefore = vi.mocked(loadBranches).mock.calls.length
 
     await pressRefresh()
-    await waitFor(() => expect(loadBranches).toHaveBeenCalledTimes(callsAfterLoad + 1))
+    await waitFor(() => expect(fetchRemote).toHaveBeenCalledTimes(fetchCallsBefore + 1))
+    expect(fetchRemote).toHaveBeenLastCalledWith(repository.id, repository.path)
+    await waitFor(() => expect(loadBranches).toHaveBeenCalledTimes(branchCallsBefore + 1))
+  })
+
+  it('keeps Branches selected across a same-file diff refresh so Cmd/Ctrl+R still prunes', async () => {
+    const user = userEvent.setup()
+    const diff = {
+      commitHash: '',
+      filePath: 'src/app.ts',
+      source: 'working-tree' as const,
+      staged: true,
+      content: 'diff --git a/src/app.ts b/src/app.ts\n',
+      loading: false,
+      error: null,
+    }
+    const { rerender } = render(DetailsSidebar, {
+      props: { repository, activeTab: 'Branches' as const, diff },
+    })
+    // Opening a diff auto-selects Diff; switch back to Branches as a user would.
+    await user.click(screen.getByRole('tab', { name: /Branches/ }))
+    expect(screen.getByRole('tabpanel', { name: 'Branches' })).toBeInTheDocument()
+    await waitForRefreshReady('Refresh branches')
+
+    // Same file, new object (content reload after centre-panel Cmd/Ctrl+R).
+    await rerender({
+      repository,
+      activeTab: 'Branches' as const,
+      diff: { ...diff, content: 'diff --git a/src/app.ts b/src/app.ts\n+updated\n' },
+    })
+    expect(screen.getByRole('tabpanel', { name: 'Branches' })).toBeInTheDocument()
+
+    const fetchCallsBefore = vi.mocked(fetchRemote).mock.calls.length
+    await pressRefresh()
+    await waitFor(() => expect(fetchRemote).toHaveBeenCalledTimes(fetchCallsBefore + 1))
   })
 
   it('refreshes Graph with Cmd/Ctrl+R', async () => {

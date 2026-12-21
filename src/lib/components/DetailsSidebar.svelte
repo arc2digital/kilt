@@ -365,6 +365,12 @@
    * server. Fetch --prune updates those copies before the list is rebuilt.
    * Post-mutation callers omit prune so a local create/delete does not wait
    * on the network.
+   *
+   * `fetch` returns an error object rather than throwing, so a failed prune
+   * must be checked explicitly. Ignoring it (and still calling `loadBranches`)
+   * made Cmd/Ctrl+R look like a successful refresh while remotes stayed stale
+   * — especially when the centre panel's concurrent `git status` contended for
+   * the repository lock.
    */
   async function refreshBranches(options: { prune?: boolean } = {}) {
     const request = ++branchRequest
@@ -372,8 +378,11 @@
     branchesFailed = false
     try {
       if (options.prune) {
-        await fetchRemote(repository.id, repository.path)
+        const fetched = await fetchRemote(repository.id, repository.path)
         if (request !== branchRequest) return
+        if (fetched.state === 'error') {
+          throw new Error(fetched.error.detail ?? fetched.error.message)
+        }
       }
       // `loadBranches` publishes to `branchStore`; nothing to assign here. The
       // component only tracks loading/failure for its own indicator.
@@ -863,8 +872,22 @@
     void refreshDetails()
   })
 
+  // Open Diff when a *different* file is selected. A content/loading refresh of
+  // the same file must not yank the user off Branches/Stashes/Graph — Cmd/Ctrl+R
+  // updates the working-tree diff object via App's syncStore effect, which used
+  // to force showDiff back on and made the Branches refresh look like a no-op.
+  let shownDiffKey: string | null = null
   $effect(() => {
-    showDiff = Boolean(diff)
+    if (!diff) {
+      showDiff = false
+      shownDiffKey = null
+      return
+    }
+    const key = `${diff.source}:${diff.commitHash}:${diff.filePath}:${diff.staged ?? ''}:${diff.untracked ?? ''}`
+    if (key !== shownDiffKey) {
+      shownDiffKey = key
+      showDiff = true
+    }
   })
 
   // Stashes are only fetched when the tab is actually shown, so opening the
@@ -928,6 +951,15 @@
     return [commit.subject, commit.body].filter((part): part is string => Boolean(part?.trim())).join('\n')
   }
 
+  async function copyGraphCommitHash(commit: Commit): Promise<void> {
+    graphContextMenu = null
+    try {
+      await navigator.clipboard.writeText(commit.hash)
+    } catch {
+      // Clipboard may be unavailable; non-fatal.
+    }
+  }
+
   function openGraphAmend(commit: Commit): void {
     pendingGraphAmend = commit
     amendMessageDraft = fullCommitMessage(commit)
@@ -967,20 +999,25 @@
    * Cmd/Ctrl+R refreshes the visible right-hand tab the same way its refresh
    * button does. The centre panel has its own listener for the same chord;
    * both run so one keystroke refreshes every open refreshable surface.
+   *
+   * Route on `selectedTab` (what is painted), not `activeTab` alone: a lingering
+   * Diff overlay must not block Branches when the user has switched away from it.
    */
   function refreshActiveTab() {
-    if (collapsed || showDiff) return
-    if (activeTab === 'Details' && !detailsLoading) void refreshDetails()
-    else if (activeTab === 'Branches' && !branchesLoading) void refreshBranches({ prune: true })
-    else if (activeTab === 'Stashes' && !stashesLoading) void refreshStashes()
-    else if (activeTab === 'Graph' && !graphLoading) void refreshGraph()
+    if (collapsed) return
+    const tab = selectedTab
+    if (tab === 'Diff') return
+    if (tab === 'Details' && !detailsLoading) void refreshDetails()
+    else if (tab === 'Branches' && !branchesLoading) void refreshBranches({ prune: true })
+    else if (tab === 'Stashes' && !stashesLoading) void refreshStashes()
+    else if (tab === 'Graph' && !graphLoading) void refreshGraph()
   }
 
   function onWindowKeydown(event: KeyboardEvent) {
     if (isRefreshShortcut(event)) {
       // Only claim the chord when this panel can actually refresh something;
       // otherwise leave it for the centre panel / browser.
-      if (!collapsed && !showDiff) {
+      if (!collapsed && selectedTab !== 'Diff') {
         event.preventDefault()
         refreshActiveTab()
       }
@@ -1376,7 +1413,7 @@
             graphContextMenu = {
               commit,
               x: Math.max(8, Math.min(event.clientX, window.innerWidth - 360)),
-              y: Math.max(8, Math.min(event.clientY, window.innerHeight - 170)),
+              y: Math.max(8, Math.min(event.clientY, window.innerHeight - 210)),
             }
           }}
           ongraphratiochange={ongraphratiochanged}
@@ -1428,6 +1465,12 @@
           }}>
             <span class="branch-action-icon" aria-hidden="true">⟲</span>
             <span class="branch-action-label">Reset {repositoryStatus?.branch ?? 'current branch'} to this commit…</span>
+          </button>
+          <button type="button" role="menuitem" disabled={graphActionBusy} onclick={() => {
+            void copyGraphCommitHash(graphContextMenu!.commit)
+          }}>
+            <span class="branch-action-icon" aria-hidden="true">⧉</span>
+            <span class="branch-action-label">Copy Commit Hash</span>
           </button>
         </div>
       {/if}

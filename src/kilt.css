@@ -265,6 +265,26 @@ button {
 .section-heading-actions button:disabled {
   opacity: 0.5;
 }
+.repository-list-heading {
+  flex-direction: column;
+  align-items: stretch;
+}
+.repository-list-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.repository-name-search-input {
+  margin-top: 6px;
+}
+/* Match .repo-group's top margin so the sticky repositories header,
+   which overlaps the start of the following content, does not cover this. */
+.repository-name-search-empty {
+  margin-top: 22px;
+}
+.section-heading-actions button.repository-name-search-toggle.active {
+  color: #dce2ee;
+}
 .section-heading-actions svg {
   width: 15px;
   height: 15px;
