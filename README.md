@@ -2,6 +2,8 @@
 
 Kilt is a desktop-first, open-source Git client built with Tauri 2, Svelte 5, TypeScript, and Rust.
 
+<img alt="kilt-graph" src="docs/images/kilt-graph.jpg" />
+
 Built with Tauri 2 for macOS, Windows, and Linux. CI produces installers for all three; day-to-day testing is on macOS.
 
 **Source** lives here under the [MIT License](./LICENSE). Clone and build it yourself.
@@ -9,6 +11,10 @@ Built with Tauri 2 for macOS, Windows, and Linux. CI produces installers for all
 **Pre-built installers** (macOS / Windows / Linux) are a once-off convenience purchase via [Polar](https://buy.polar.sh/polar_cl_wDx6Au1QIcoSOw9xnW7ZySJCFd5QsjQ0ObPZX1zlNq9) — see [arc2.co.uk/products/kilt](https://arc2.co.uk/products/kilt/). Installers are **not** attached to GitHub Releases.
 
 The AI coding harness used to build Kilt is a separate product and is **not** included in this repository.
+
+## Features
+
+[docs/features](./docs/features/index.md) documents each feature.
 
 ## Contribute
 
@@ -30,19 +36,7 @@ bun run desktop:build  # production bundle for the host OS
 
 ## Keyboard shortcuts
 
-`⌘` is Command on macOS; use `Ctrl` on Windows and Linux.
-
-| Shortcut | Action |
-| --- | --- |
-| `⌘/Ctrl` + `` ` `` | Toggle centre view (commit history ↔ working tree) |
-| `⌥/Alt` + `` ` `` | Show / hide the console |
-| `⌘/Ctrl` + `R` | Refresh the current view |
-| `⌘/Ctrl` + `+` / `-` / `0` | Increase / decrease / reset UI scale |
-| `⌘/Ctrl` + click **Push** | Force-push with lease (confirmation dialog) |
-| `⌘/Ctrl` + click **Pull** | Pull with rebase (confirmation dialog) |
-| `↑` in the commit message field | Fill from the latest commit message |
-
-List and sidebar navigation also use arrow keys, Home, and End. Shortcuts are fixed today; remapping is tracked separately.
+See [docs/features/keyboard.md](./docs/features/keyboard.md).
 
 ## Releases vs Polar
 

@@ -25,17 +25,15 @@
 import { spawnSync } from 'node:child_process'
 import {
   cpSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
-  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import process from 'node:process'
 import { isExcludedFromPublicExport } from './public-export-lib.ts'
@@ -43,7 +41,6 @@ import { generateReleaseNotes, getPreviousVersionTag } from './public-release-no
 import { clearWorkingTreeExceptGit } from './sync-public-lib.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const PUBLIC_README = join(ROOT, 'docs', 'public-readme.md')
 
 function fail(message: string): never {
   console.error(`\n  ✗ ${message}\n`)
@@ -82,13 +79,6 @@ function copyFiltered(srcRoot: string, destRoot: string, rel = ''): void {
       cpSync(from, to)
     }
   }
-}
-
-function writePublicReadme(destRoot: string): void {
-  if (!existsSync(PUBLIC_README)) {
-    fail(`Missing ${relative(ROOT, PUBLIC_README)}`)
-  }
-  writeFileSync(join(destRoot, 'README.md'), readFileSync(PUBLIC_README, 'utf8'))
 }
 
 function createOrUpdateRelease(
@@ -199,7 +189,6 @@ try {
     const preview = mkdtempSync(join(tmpdir(), 'kilt-public-preview-'))
     try {
       copyFiltered(ROOT, preview)
-      writePublicReadme(preview)
       console.log(`  ! Dry run: filtered tree staged at ${preview}`)
       console.log('  ! Would clone public repo, append commit, push main+tag, create notes-only Release.\n')
       const notes = await notesPromise
@@ -225,7 +214,6 @@ try {
 
   clearWorkingTreeExceptGit(repoDir)
   copyFiltered(ROOT, repoDir)
-  writePublicReadme(repoDir)
 
   run(repoDir, 'git', ['add', '-A'], 'stage tree')
   const status = runCapture(repoDir, 'git', ['status', '--porcelain'])

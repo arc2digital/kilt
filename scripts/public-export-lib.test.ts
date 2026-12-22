@@ -17,6 +17,7 @@ describe('isExcludedFromPublicExport', () => {
     expect(isExcludedFromPublicExport('src-tauri/src/lib.rs')).toBe(false)
     expect(isExcludedFromPublicExport('LICENSE')).toBe(false)
     expect(isExcludedFromPublicExport('CONTRIBUTING.md')).toBe(false)
+    expect(isExcludedFromPublicExport('README.md')).toBe(false)
     expect(isExcludedFromPublicExport('docs/adr/001-tauri-svelte-desktop-stack.md')).toBe(false)
     expect(isExcludedFromPublicExport('scripts/release.ts')).toBe(false)
     expect(isExcludedFromPublicExport('package.json')).toBe(false)

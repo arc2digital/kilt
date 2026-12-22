@@ -90,7 +90,7 @@ See `scripts/public-export-lib.ts`. Always excluded:
 - `plans/`, `repo`
 - build outputs (`node_modules`, `dist`, `src-tauri/target`)
 
-Public `README.md` is replaced with [`docs/public-readme.md`](./public-readme.md).
+`README.md` is published as-is.
 
 ## Release notes
 
